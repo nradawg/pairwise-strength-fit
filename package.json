@@ -1,0 +1,22 @@
+{
+  "name": "pairwise-strength-fit",
+  "version": "0.1.0",
+  "description": "Bradley-Terry and Davidson fitting with ties: separation and connectivity guards that refuse to invent a ranking, plus rank confidence intervals.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": { "build": "tsc", "prepack": "npm run build", "test": "vitest run" },
+  "keywords": ["bradley-terry", "davidson", "ranking", "elo", "leaderboard", "separation", "statistics"],
+  "author": "Nick Raddon",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/nradawg/pairwise-strength-fit.git" },
+  "engines": { "node": ">=18" },
+  "devDependencies": { "typescript": "^5.5.0", "vitest": "^2.0.0" }
+}
