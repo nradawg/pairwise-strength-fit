@@ -11,7 +11,8 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "bin": { "pairwise-strength-fit": "./bin/pairwise-strength-fit.js" },
+  "files": ["dist", "bin", "README.md", "LICENSE"],
   "scripts": { "build": "tsc", "prepack": "npm run build", "test": "vitest run" },
   "keywords": ["bradley-terry", "davidson", "ranking", "elo", "leaderboard", "separation", "statistics"],
   "author": "Nick Raddon",

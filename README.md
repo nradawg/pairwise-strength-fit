@@ -163,6 +163,37 @@ Gamma beat delta nine times out of ten, so that one pair is settled and both of 
 
 `incomparableComponents` lists which groups are affected, so the two reasons never get confused with each other.
 
+## Judge verdicts in, leaderboard out
+
+The data an eval actually produces is not a list of `{ a, b, outcome }`. It is a JSONL file of judge verdicts, one per line, with a `winner` field that holds an item name, or `a`, or `model_b`, or `tie`, or whatever the judge prompt asked for. `parseVerdicts` reads that file, and `comparisonsFromVerdicts` reads the same records once parsed:
+
+```ts
+import { fit, parseVerdicts, toElo } from 'pairwise-strength-fit';
+
+const { comparisons, skipped } = parseVerdicts(readFileSync('verdicts.jsonl', 'utf8'), { onInvalid: 'skip' });
+const ratings = toElo(fit(comparisons));
+// prompt-v2  1164.9  [1026.1, 1303.6]
+// prompt-v1  1033.9  [ 910.3, 1157.4]
+// prompt-v3   801.3  [ 653.3,  949.3]
+```
+
+The winner is matched against the two item names exactly, and against three lists of labels after trimming and lower casing: `a`, `model_a`, `left`, `1` for the first slot, the mirror set for the second, and `tie`, `draw`, `both`, `neither`, `tie (bothbad)` or a JSON null for nobody. `aField`, `bField` and `winnerField` rename the fields, so arena style records with `model_a` and `model_b` need two options and no preprocessing. A positive integer `count` on a record is carried through as the multiplicity.
+
+A judge that answers in free text produces verdicts that match nothing. By default the first one throws `InvalidComparisonError` carrying its line number. With `onInvalid: 'skip'` they are set aside and every one is listed in `skipped` with its line and the reason, so the number of results the ranking rests on is never quietly smaller than the number of lines in the file.
+
+One case is refused under either policy. A record such as `{ a: 'b', b: 'x', winner: 'b' }` has two readings, the item named `b` and the second slot, and they are opposite results. A precedence rule would pick one silently and flip the other, so this throws and asks for label lists that do not collide with the item names.
+
+`toElo` is a change of units and nothing more: `1000 + 400 * log10` of the strength ratio, so 400 points is ten to one odds among decisive results. The intervals are the fit's own intervals rescaled. `anchor: { item, rating }` pins a reference item the way public leaderboards do, and then each standard error is that of the difference to the anchor, which is the quantity an anchored rating actually states. Items in a component the anchor is not connected to come back with a `null` rating rather than a number measured from an unrelated origin.
+
+The same pipeline runs from a shell, which is the form a CI job wants:
+
+```bash
+npx pairwise-strength-fit verdicts.jsonl --skip-invalid > leaderboard.json
+cat verdicts.jsonl | npx pairwise-strength-fit --anchor baseline=1000
+```
+
+It exits 0 with a leaderboard, 1 on a usage or read problem, and 2 when the data were refused, with the reason on standard output as JSON, including the separation report. A job that gates on the ranking therefore fails on a dataset that does not contain one, instead of publishing a number. `--help` lists the options.
+
 ## Known limitations
 
 **The Davidson extension of Ford's condition is not the classical theorem.** Ford proved existence and uniqueness for Bradley-Terry, where the edges are wins. Treating a modelled tie as an edge in both directions is justified by the tie term being strictly maximised at equal strengths, and it agrees with the `split` policy, which reduces to Bradley-Terry exactly. It is not a citation.
@@ -179,13 +210,15 @@ Gamma beat delta nine times out of ten, so that one pair is settled and both of 
 
 **A partitioned fit estimates the tie parameter from within component comparisons only.** Comparisons that cross a component boundary are never ties, since a tie would have merged the two components, so nothing is lost there. But the parameter is shared across all the blocks that remain, which is an assumption rather than a finding.
 
+**The Elo scale inherits the Davidson caveat.** With ties modelled, a rating gap gives the odds between the two decisive outcomes, not an expected score with ties counted as half. Pass `ties: 'split'` if the ratings have to mean what a chess rating means.
+
 **Item names are compared exactly.** No trimming, no case folding, no unicode normalisation. `Alpha` and `alpha` are two items, and two items that never met are a disconnected graph, which this will tell you about rather than quietly merging them.
 
 ## Test
 
 ```bash
 npm install
-npm test   # 129 tests: separation, disconnection, ties, intervals, refusals
+npm test   # 155 tests: separation, disconnection, ties, intervals, refusals, verdicts, Elo, CLI
 ```
 
 `test/separation.test.ts` runs the naive implementation in `test/naive.ts` against the same inputs as the real one, so the failure being described is executed rather than asserted.

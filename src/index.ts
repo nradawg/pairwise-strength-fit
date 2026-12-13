@@ -289,6 +289,11 @@ export {
   TieParameterError,
 };
 
+export { toElo } from './elo.js';
+export type { EloOptions, EloRating } from './elo.js';
+export { comparisonsFromVerdicts, parseVerdicts } from './verdicts.js';
+export type { InvalidVerdictPolicy, SkippedVerdict, VerdictOptions, VerdictReport } from './verdicts.js';
+
 export type {
   Comparison,
   FitOptions,
